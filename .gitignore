@@ -1,0 +1,18 @@
+# Python / venv
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.Python
+
+# IDE/editor
+.vscode/
+.idea/
+.DS_Store
+
+# Local data and models
+data/data/asl_samples.json
+data/models/
+
+# Logs
+*.log
