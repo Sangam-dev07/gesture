@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hand Sign to Text (Live)</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; padding: 20px; background: #111; color: #eee; }
+      header { display: flex; align-items: center; justify-content: space-between; }
+      .video { margin-top: 16px; display: flex; gap: 24px; align-items: flex-start; }
+      img { max-width: 100%; border-radius: 8px; border: 1px solid #333; }
+      .panel { min-width: 280px; }
+      .card { background: #1a1a1a; border: 1px solid #333; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+      button { background: #2b6cb0; color: #fff; border: none; padding: 10px 14px; border-radius: 6px; cursor: pointer; }
+      button.secondary { background: #4a5568; }
+      .text { font-size: 24px; font-weight: 600; letter-spacing: 0.5px; }
+      .muted { color: #aaa; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Hand Sign to Text</h1>
+      <div>
+        <button id="toggleTts">Toggle TTS</button>
+        <label style="margin-left:12px;" for="cameraIndex">Camera:</label>
+        <select id="cameraIndex">
+          <option value="0">0</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+        </select>
+        <button id="applyCamera" class="secondary">Apply</button>
+      </div>
+    </header>
+
+    <div class="video">
+      <div>
+        <img id="stream" src="/video_feed" alt="Live video" />
+        <p class="muted">Press 'q' in console to stop the backend process.</p>
+      </div>
+      <aside class="panel">
+        <div class="card">
+          <div class="muted">Recognized Text</div>
+          <div id="text" class="text">&nbsp;</div>
+        </div>
+        <div class="card">
+          <div class="muted">Dataset</div>
+          <div style="display:flex; flex-direction: column; gap:8px;">
+            <div>
+              <input type="file" id="datasetFile" accept="application/json" />
+              <button id="importBtn">Import Dataset</button>
+            </div>
+            <div>
+              <button class="secondary" id="exportBtn">Export Current Samples</button>
+            </div>
+            <div id="importStatus" class="muted"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="muted">Train ASL Alphabet (A–Z)</div>
+          <label for="label">Label:</label>
+          <select id="label">
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+            <option value="E">E</option>
+            <option value="F">F</option>
+            <option value="G">G</option>
+            <option value="H">H</option>
+            <option value="I">I</option>
+            <option value="J">J</option>
+            <option value="K">K</option>
+            <option value="L">L</option>
+            <option value="M">M</option>
+            <option value="N">N</option>
+            <option value="O">O</option>
+            <option value="P">P</option>
+            <option value="Q">Q</option>
+            <option value="R">R</option>
+            <option value="S">S</option>
+            <option value="T">T</option>
+            <option value="U">U</option>
+            <option value="V">V</option>
+            <option value="W">W</option>
+            <option value="X">X</option>
+            <option value="Y">Y</option>
+            <option value="Z">Z</option>
+          </select>
+          <div style="margin-top:8px; display:flex; gap:8px;">
+            <button id="capture">Capture Sample</button>
+            <button class="secondary" id="train">Train Model</button>
+          </div>
+          <div id="trainStatus" class="muted" style="margin-top:8px;"></div>
+        </div>
+        <div class="card">
+          <div class="muted">Gestures available</div>
+          <ul>
+            <li>👍 THUMBS_UP</li>
+            <li>😊 SMILE (thumbs up)</li>
+            <li>✌️ PEACE / ASL_V</li>
+            <li>👊 ASL_A</li>
+            <li>🖐️ OPEN_PALM</li>
+            <li>🤘 ROCK</li>
+            <li>👌 OK</li>
+            <li>☝️ ASL_D (index only)</li>
+            <li>🤙 ASL_Y (call me)</li>
+            <li>✋ ASL_B (thumb down)</li>
+            <li>🖖 ASL_W (three up)</li>
+            <li>👆 ASL_L (L shape)</li>
+            <li>🤟 ASL_I (pinky only)</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <script>
+      async function pollStatus() {
+        try {
+          const res = await fetch('/status');
+          const data = await res.json();
+          document.getElementById('text').textContent = data.recognized || '';
+        } catch (e) {
+          // ignore transient errors
+        } finally {
+          setTimeout(pollStatus, 500);
+        }
+      }
+      pollStatus();
+
+      document.getElementById('toggleTts').addEventListener('click', async () => {
+        const res = await fetch('/toggle_tts', { method: 'POST' });
+        const data = await res.json();
+        document.getElementById('toggleTts').textContent = data.tts_enabled ? 'TTS: ON' : 'TTS: OFF';
+      });
+
+      document.getElementById('importBtn').addEventListener('click', async () => {
+        const fileInput = document.getElementById('datasetFile');
+        if (!fileInput.files || !fileInput.files[0]) {
+          document.getElementById('importStatus').textContent = 'Please choose a JSON file.';
+          return;
+        }
+        const fd = new FormData();
+        fd.append('file', fileInput.files[0]);
+        try {
+          const res = await fetch('/import_samples', { method: 'POST', body: fd });
+          const data = await res.json();
+          if (data.ok) {
+            document.getElementById('importStatus').textContent = `Imported ${data.added} samples. Total: ${data.total}. Labels: ${data.labels.join(', ')}`;
+          } else {
+            document.getElementById('importStatus').textContent = data.message || 'Import failed';
+          }
+        } catch (e) {
+          document.getElementById('importStatus').textContent = 'Import failed';
+        }
+      });
+
+      document.getElementById('exportBtn').addEventListener('click', async () => {
+        try {
+          const res = await fetch('/download_samples');
+          const data = await res.json();
+          const blob = new Blob([JSON.stringify(data.samples, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'asl_samples.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        } catch (e) {
+          document.getElementById('importStatus').textContent = 'Export failed';
+        }
+      });
+
+      document.getElementById('capture').addEventListener('click', async () => {
+        const label = document.getElementById('label').value;
+        try {
+          const res = await fetch('/label', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ label })
+          });
+          const data = await res.json();
+          document.getElementById('trainStatus').textContent = data.ok ? `Captured for ${data.label}. Count: ${data.count}` : (data.message || 'Capture failed');
+        } catch (e) {
+          document.getElementById('trainStatus').textContent = 'Capture failed';
+        }
+      });
+
+      document.getElementById('train').addEventListener('click', async () => {
+        try {
+          const res = await fetch('/train', { method: 'POST' });
+          const data = await res.json();
+          document.getElementById('trainStatus').textContent = data.ok ? `Model trained. Labels: ${data.labels.join(', ')}` : (data.message || 'Training failed');
+        } catch (e) {
+          document.getElementById('trainStatus').textContent = 'Training failed';
+        }
+      });
+
+      // Camera switching: posts to backend and reloads MJPEG stream
+      document.getElementById('applyCamera').addEventListener('click', async () => {
+        const idx = document.getElementById('cameraIndex').value;
+        try {
+          await fetch('/set_camera', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ index: Number(idx) })
+          });
+        } catch (e) {
+          // ignore
+        }
+        const stream = document.getElementById('stream');
+        // Bust cache and pass camera param
+        stream.src = `/video_feed?camera=${idx}&t=${Date.now()}`;
+      });
+    </script>
+  </body>
+  </html>

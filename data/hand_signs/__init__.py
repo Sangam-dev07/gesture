@@ -1,0 +1,1 @@
+"""Modular hand sign recognition package."""
